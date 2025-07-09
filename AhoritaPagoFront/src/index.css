@@ -1,0 +1,35 @@
+/* Usa esto en su lugar: */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+/* Variables de tema para modo claro */
+:root {
+  --color-background: #F9FAFB;
+  --color-primary: #0077FF;
+  --color-accent: #FF9900;
+  --color-text: #333333;
+}
+
+/* Variables de tema para modo oscuro */
+.dark {
+  --color-background: #121212;
+  --color-primary: #0099FF;
+  --color-accent: #FFB800;
+  --color-text: #EAEAEA;
+}
+
+/* Estilos personalizados */
+.btn-neon {
+  @apply relative p-[3px] rounded-lg transition-all duration-300 bg-gradient-to-r from-blue-500 to-pink-500 
+    hover:shadow-[0_0_20px_rgba(3,169,244,0.6)];
+}
+
+.btn-neon button {
+  @apply relative z-10 w-full px-6 py-3 text-lg font-semibold text-white bg-black rounded-lg shadow-md 
+    hover:shadow-lg focus:outline-none;
+}
+
+.btn-neon::before {
+  content: "";
+  @apply absolute inset-0 rounded-lg blur-none transition-all duration-300 hover:blur-[1.2em];
+}
