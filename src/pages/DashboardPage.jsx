@@ -1,21 +1,20 @@
-// src/pages/DashboardPage.jsx
-
 import React from 'react';
-import { Outlet } from 'react-router-dom'; // <-- 1. IMPORTA Outlet
-import Header from '../components/layout/Header'; // Asegúrate que la ruta sea correcta
-import Sidebar from '../components/layout/Sidebar'; // Asegúrate que la ruta sea correcta
+import { Outlet } from 'react-router-dom';
+import Header from '../components/layout/Header';
+import Sidebar from '../components/layout/Sidebar';
 
 const DashboardPage = () => {
   return (
+    // Contenedor principal que ocupa toda la pantalla
     <div className="flex h-screen bg-background text-text-base">
+      {/* La barra lateral ahora se renderiza aquí */}
       <Sidebar />
-      <div className="flex flex-1 flex-col">
+
+      {/* Contenedor del contenido principal */}
+      <div className="flex flex-col flex-1">
         <Header />
-        <main className="flex-1 p-6 overflow-y-auto">
-          {/* 2. USA Outlet AQUÍ
-            En lugar de 'children', usamos <Outlet />.
-            Aquí se renderizarán tus componentes como <Resumen />, <Perfil />, etc.
-          */}
+        {/* El 'main' ahora tiene scroll si el contenido es muy largo */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
           <Outlet />
         </main>
       </div>

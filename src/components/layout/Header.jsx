@@ -3,8 +3,8 @@ import ThemeToggle from '../ThemeToggle';
 
 const Header = () => {
   return (
-    <header className="bg-background text-text p-6 flex justify-between items-center shadow-md">
-      <h1 className="text-3xl font-bold text-cyberpink">⚡ Cyber Bank ⚡</h1>
+    <header className="bg-surface text-text-base p-4 flex justify-between items-center border-b border-border-color shadow-sm">
+      <h1 className="text-2xl font-bold text-primary">⚡ AhoritaPago ⚡</h1>
       <ThemeToggle />
     </header>
   );

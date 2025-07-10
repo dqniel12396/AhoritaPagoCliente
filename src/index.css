@@ -1,40 +1,35 @@
 @import 'tailwindcss';
-@layer base {
-  /* ==========================================================================
-     1. DEFINICIÓN DE VARIABLES DE COLOR
-     ========================================================================== */
 
+@layer base {
   :root {
-    /* TEMA CLARO: Moderno y Limpio */
-    --color-background: #f4f7f9; /* Un gris muy claro y suave */
-    --color-surface: #ffffff; /* Superficies como tarjetas, en blanco puro */
-    --color-primary: #3b82f6; /* Un azul moderno y accesible */
-    --color-accent: #10b981; /* Un verde esmeralda para acentos */
-    --color-text-base: #1f2937; /* Texto principal, gris oscuro en lugar de negro puro */
-    --color-text-muted: #6b7280; /* Texto secundario, más suave */
-    --color-border: #e5e7eb; /* Bordes sutiles */
+    /* TEMA CLARO: Profesional y con Alto Contraste */
+    --color-background: #f8f9fa;
+    --color-surface: #ffffff;
+    --color-primary: #0056b3;
+    --color-primary-darker: #004494; /* Tono para el hover del botón */
+    --color-accent: #17a2b8;
+    --color-text-base: #212529;
+    --color-text-muted: #495057;
+    --color-border: #ced4da;
   }
 
   .dark {
-    /* TEMA OSCURO: Cyberpunk */
-    --color-background: #0d0c1d; /* Fondo de espacio profundo, azul muy oscuro */
-    --color-surface: #1a1b2d; /* Superficies con un ligero tono púrpura */
-    --color-primary: #00f6ff; /* Neon Cyan, el color principal del cyberpunk */
-    --color-accent: #ff00e5; /* Neon Magenta, para botones y acciones importantes */
-    --color-text-base: #e0e7ff; /* Texto principal, blanco con un toque de azul */
-    --color-text-muted: #94a3b8; /* Texto secundario, gris azulado */
-    --color-border: #3f3cbb; /* Bordes con brillo de neón */
+    /* TEMA OSCURO: Cyberpunk Neón */
+    --color-background: #0d0c1d;
+    --color-surface: #1a1b2d;
+    --color-primary: #00f6ff;
+    --color-primary-darker: #00d1d9; /* Tono para el hover del botón en oscuro */
+    --color-accent: #ff00e5;
+    --color-text-base: #e0e7ff;
+    --color-text-muted: #94a3b8;
+    --color-border: #3f3cbb;
   }
 
-  /* ==========================================================================
-     2. ESTILOS BASE
-     ========================================================================== */
   body {
     background-color: var(--color-background);
     color: var(--color-text-base);
-    font-family: 'Inter', sans-serif; /* Recomendación: una fuente limpia y moderna */
+    font-family: 'Inter', sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.3s ease, color 0.3s ease;
   }
 }

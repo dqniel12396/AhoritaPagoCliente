@@ -1,60 +1,54 @@
-// src/contexts/Authcontext.jsx
-
-// PASO 1: Importa 'useContext'
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-export const AuthContext = createContext();
+export const AuthContext = createContext(null);
 
-// PASO 2: Crea y exporta el hook 'useAuth'
-export const useAuth = () => {
-  return useContext(AuthContext);
-};
+export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true); // Inicia en true para comprobar la sesión
 
+  // Este efecto se ejecuta UNA SOLA VEZ al cargar la app
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
+    const storedUser = localStorage.getItem('cyberbank_user');
     if (storedUser) {
       setUser(JSON.parse(storedUser));
     }
+    // Después de comprobar, terminamos de cargar
+    setLoading(false); 
   }, []);
 
-  // PASO 3: Convierte 'login' en una función asíncrona que devuelve una promesa
+  // La función de login ahora es más simple
   const login = async (email, password) => {
-    // Simulación de una llamada a la API
-    return new Promise((resolve, reject) => {
+    // Simulamos la llamada al backend
+    return new Promise((resolve) => {
       setTimeout(() => {
-        if (email === 'test@example.com' && password === '123456') {
-          const fakeUser = {
-            nombre: 'Juan Pérez',
-            email,
-            photo: 'https://via.placeholder.com/150', // Foto de ejemplo
-            saldoFavor: 100,
-            debe: 50,
-          };
-          setUser(fakeUser);
-          localStorage.setItem('user', JSON.stringify(fakeUser));
-          // Ya no usamos navigate aquí, el componente se encargará de eso
-          resolve(fakeUser); // Resuelve la promesa si el login es exitoso
-        } else {
-          reject(new Error('Credenciales incorrectas')); // Rechaza la promesa si falla
-        }
-      }, 1000); // Simula un retraso de red de 1 segundo
+        const fakeUser = {
+          nombre: "Usuario Verificado",
+          email: email || "test@cyberbank.io",
+          photo: `https://api.dicebear.com/8.x/bottts-neutral/svg?seed=verified`,
+          saldoFavor: 150.75,
+          debe: 45.50,
+        };
+        
+        // 1. Guardamos en localStorage
+        localStorage.setItem('cyberbank_user', JSON.stringify(fakeUser));
+        // 2. Actualizamos el estado del usuario
+        setUser(fakeUser);
+        
+        resolve(); // La promesa se resuelve, indicando que el login fue exitoso
+      }, 1000);
     });
   };
 
-  const logout = () => {
+  const logout = (navigate) => {
     setUser(null);
-    localStorage.removeItem('user');
-    navigate('/login');
+    localStorage.removeItem('cyberbank_user');
+    navigate('/login'); // Navegamos al login
   };
 
-  return (
-    <AuthContext.Provider value={{ user, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  const value = { user, login, logout, isAuthenticated: !!user, loading };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

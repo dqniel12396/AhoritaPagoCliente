@@ -7,8 +7,9 @@ const Historial = () => {
   ];
 
   return (
-    <div className="container mx-auto py-8 bg-white dark:bg-gray-900 text-black dark:text-white transition-all duration-300">
-      <h1 className="text-3xl font-bold mb-6 text-gray-900 dark:text-gray-300">
+    // Se eliminaron las clases de color de fondo (bg-white, dark:bg-gray-900, etc.)
+    <div>
+      <h1 className="text-3xl font-bold mb-6 text-light-text-base dark:text-dark-text-base">
         Historial de Transacciones
       </h1>
 
@@ -16,12 +17,13 @@ const Historial = () => {
         {transacciones.map((transaccion) => (
           <li
             key={transaccion.id}
-            className="border border-primary dark:border-gray-600 p-4 rounded bg-gray-100 dark:bg-gray-800 shadow-md transition-all duration-300"
+            // Se usan los colores del tema para la tarjeta
+            className="border border-light-border dark:border-dark-border p-4 rounded-lg bg-light-surface dark:bg-dark-surface shadow-md"
           >
-            <p className="text-gray-900 dark:text-gray-300">
+            <p className="text-light-text-base dark:text-dark-text-base">
               {transaccion.descripcion}
             </p>
-            <p className="text-gray-700 dark:text-gray-400">
+            <p className="text-light-text-muted dark:text-dark-text-muted">
               Monto: ${transaccion.monto}
             </p>
           </li>

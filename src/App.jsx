@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import DashboardPage from './pages/DashboardPage';
 import Perfil from './components/Perfil';
@@ -8,45 +8,40 @@ import Resumen from './components/Resumen';
 import Historial from './components/Historial';
 import SubirRecibo from './components/SubirRecibo';
 import Detalle from './components/Detalle';
-import Login from './pages/LoginPage';
+import LoginPage from './pages/LoginPage'; // Asegúrate que la importación es correcta
 import ProtectedRoute from './contexts/ProtectedRoute';
 import { AuthProvider } from './contexts/Authcontext';
+import CrearGrupo from './components/CrearGrupo';
+import UnirseGrupo from './components/UnirseGrupo';
 import './App.css';
 
-
 const App = () => {
-  const [grupos, setGrupos] = useState([]);
-
-  useEffect(() => {
-    setTimeout(() => {
-      setGrupos([
-        { id: 1, titulo: "Grupo Amigos", miembros: 5 },
-        { id: 2, titulo: "Grupo Familia", miembros: 4 },
-      ]);
-    }, 1000);
-  }, []);
-
+  // Ya no necesitamos manejar 'grupos' aquí, lo hará el componente si es necesario
   return (
     <Router>
       <AuthProvider>
         <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route
-            path="/"
+          <Route path="/login" element={<LoginPage />} />
+          <Route 
+            path="/*" // Ruta "catch-all" para todo lo que esté protegido
             element={
               <ProtectedRoute>
                 <DashboardPage />
               </ProtectedRoute>
-            }
+            } 
           >
-            <Route index element={<Resumen />} />
-            <Route path="perfil" element={<Perfil />} />
-            <Route path="grupos" element={<Grupos grupos={grupos} />} />
-            <Route path="deudas" element={<DeudaIndividual />} />
+            {/* Estas son las rutas anidadas DENTRO del Dashboard */}
             <Route path="resumen" element={<Resumen />} />
+            <Route path="perfil" element={<Perfil />} />
+            <Route path="grupos" element={<Grupos />} />
+            <Route path="deudas" element={<DeudaIndividual />} />
             <Route path="historial" element={<Historial />} />
             <Route path="subir-recibo" element={<SubirRecibo />} />
             <Route path="detalle/:id" element={<Detalle />} />
+            <Route path="crear-grupo" element={<CrearGrupo />} />
+            <Route path="unirse-grupo" element={<UnirseGrupo />} />
+            {/* Ruta por defecto dentro del dashboard */}
+            <Route index element={<Resumen />} />
           </Route>
         </Routes>
       </AuthProvider>
