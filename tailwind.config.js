@@ -1,21 +1,25 @@
 /** @type {import('tailwindcss').Config} */
-// tailwind.config.js
-module.exports = {
+export default {
+  // Asegúrate de tener el modo oscuro activado por 'class'
   darkMode: 'class',
+
   content: [
-    "./index.html", // Asegúrate de que el HTML principal esté incluido
-    "./src/**/*.{js,ts,jsx,tsx}", // Esto escanea todos los archivos .js, .ts, .jsx y .tsx dentro de la carpeta src
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {
+      // Aquí mapeamos nuestras variables CSS a nombres de clases de Tailwind
       colors: {
         background: 'var(--color-background)',
+        surface: 'var(--color-surface)',
         primary: 'var(--color-primary)',
         accent: 'var(--color-accent)',
-        text: 'var(--color-text)',
-      },
+        'text-base': 'var(--color-text-base)',
+        'text-muted': 'var(--color-text-muted)',
+        'border-color': 'var(--color-border)',
+      }
     },
   },
   plugins: [],
 }
-

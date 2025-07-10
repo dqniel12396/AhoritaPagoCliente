@@ -2,10 +2,10 @@ import React, { useContext } from 'react';
 import { Navigate } from 'react-router-dom';
 import { AuthContext } from './Authcontext';
 
-const ProtectedRoute = ({ children }) => {
-  const { user } = useContext(AuthContext);
+const PrivateRoute = ({ children }) => {
+  const { user, token } = useContext(AuthContext);
 
-  return user ? children : <Navigate to="/login" />;
+  return user && token ? children : <Navigate to="/login" />;
 };
 
-export default ProtectedRoute;
+export default PrivateRoute;

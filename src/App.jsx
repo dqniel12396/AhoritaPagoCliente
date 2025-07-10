@@ -11,6 +11,7 @@ import Detalle from './components/Detalle';
 import Login from './pages/LoginPage';
 import ProtectedRoute from './contexts/ProtectedRoute';
 import { AuthProvider } from './contexts/Authcontext';
+import './App.css';
 
 
 const App = () => {

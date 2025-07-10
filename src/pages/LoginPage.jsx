@@ -1,58 +1,87 @@
+// src/pages/LoginPage.jsx
+
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from '../contexts/Authcontext';
 import ThemeToggle from '../components/ThemeToggle';
-import NeonButton from "../components/common/NeonButton";
-const Login = () => {
+import Button from "../components/common/Button";
+// import NeonButton from "../components/common/NeonButton"; // <-- 1. IMPORTACIÓN ELIMINADA
+
+const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (email === "test@example.com" && password === "123456") {
-      localStorage.setItem("user", JSON.stringify({ email }));
-      navigate("/");
-    } else {
-      alert("Credenciales incorrectas");
+    setLoading(true);
+
+    try {
+      await login(email, password);
+      navigate("/dashboard");
+    } catch (err) {
+      setError("Credenciales incorrectas. Por favor, inténtalo de nuevo.");
+      console.error("Error al iniciar sesión:", err);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--color-background)] dark:bg-[var(--color-dark-background)] text-[var(--color-text)] dark:text-[var(--color-dark-text)]">
-  <div className="bg-white dark:bg-gray-900 p-8 rounded-lg shadow-lg max-w-md w-full">
-    <ThemeToggle />
-    <h2 className="text-2xl font-bold text-primary dark:text-darkText mb-6 text-center">
-      🔐 Iniciar Sesión
-    </h2>
-    
-    <form onSubmit={handleLogin} className="space-y-4">
-      <input
-        type="email"
-        placeholder="Correo Electrónico"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        className="placeholder-gray-500 dark:placeholder-gray-400 w-full p-3 border border-gray-300 dark:border-gray-600 rounded bg-[var(--color-background)] dark:bg-gray-800 text-[var(--color-text)] dark:text-[var(--color-dark-text)]"
-        required
-      />
-      <input
-        type="password"
-        placeholder="Contraseña"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        className="placeholder-gray-500 dark:placeholder-gray-400 w-full p-3 border border-gray-300 dark:border-gray-600 rounded bg-[var(--color-background)] dark:bg-gray-800 text-[var(--color-text)] dark:text-[var(--color-dark-text)]"
-        required
-      />
-      {/* <button type="submit" className="button-modern w-full">
-        Ingresar
-      </button> */}
-      <NeonButton type="submit" className="button-modern w-full">
-      Ingresar
-    </NeonButton>
-    </form>
-  </div>
-</div>
+    <div className="relative min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="absolute top-6 right-6">
+        <ThemeToggle />
+      </div>
 
+      <div className="bg-surface p-8 rounded-lg shadow-lg max-w-md w-full border border-border-color">
+        <h2 className="text-2xl font-bold text-primary mb-4 text-center">
+          🔐 Iniciar Sesión
+        </h2>
+        
+        {error && (
+          <div className="bg-red-500/20 border border-red-500/50 text-red-500 p-3 rounded-md text-center text-sm mb-4">
+            {error}
+          </div>
+        )}
+        
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <input
+            type="email"
+            placeholder="Correo Electrónico"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={loading}
+            className="w-full p-3 border border-border-color rounded bg-background text-text-base placeholder-text-muted focus:ring-2 focus:ring-primary focus:outline-none disabled:opacity-50"
+            required
+          />
+          <input
+            type="password"
+            placeholder="Contraseña"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={loading}
+            className="w-full p-3 border border-border-color rounded bg-background text-text-base placeholder-text-muted focus:ring-2 focus:ring-primary focus:outline-none disabled:opacity-50"
+            required
+          />
+          <div className="pt-2">
+            {/* --- 2. BOTÓN REEMPLAZADO --- */}
+            <Button 
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 px-4 font-bold text-white bg-accent rounded-lg transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? "Ingresando..." : "Ingresar"}
+            </Button>
+            {/* --------------------------- */}
+          </div>
+        </form>
+      </div>
+    </div>
   );
 };
 
-export default Login;
+export default LoginPage;
