@@ -11,15 +11,20 @@ import Detalle from './components/Detalle';
 import LoginPage from './pages/LoginPage'; // Asegúrate que la importación es correcta
 import ProtectedRoute from './contexts/ProtectedRoute';
 import { AuthProvider } from './contexts/Authcontext';
+import './App.css';
+import DetalleGrupo from './components/DetalleGrupo';
+import { DataProvider } from './contexts/DataContext';
+import Notificaciones from './components/Notificaciones';
 import CrearGrupo from './components/CrearGrupo';
 import UnirseGrupo from './components/UnirseGrupo';
-import './App.css';
+
 
 const App = () => {
   // Ya no necesitamos manejar 'grupos' aquí, lo hará el componente si es necesario
   return (
     <Router>
       <AuthProvider>
+        <DataProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route 
@@ -40,10 +45,13 @@ const App = () => {
             <Route path="detalle/:id" element={<Detalle />} />
             <Route path="crear-grupo" element={<CrearGrupo />} />
             <Route path="unirse-grupo" element={<UnirseGrupo />} />
+            <Route path="grupos/:groupId" element={<DetalleGrupo />} />
+            <Route path="notificaciones" element={<Notificaciones />} />
             {/* Ruta por defecto dentro del dashboard */}
             <Route index element={<Resumen />} />
           </Route>
         </Routes>
+        </DataProvider>
       </AuthProvider>
     </Router>
   );

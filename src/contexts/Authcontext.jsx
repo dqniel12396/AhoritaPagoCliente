@@ -1,54 +1,46 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { USERS } from '../data/mockData';
 
-export const AuthContext = createContext(null);
+export const AuthContext = createContext({
+  user: null,
+  isAuthLoading: true,
+  isAuthenticated: false,
+  login: async () => {},
+  logout: () => {},
+});
 
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true); // Inicia en true para comprobar la sesión
+  const [isAuthLoading, setAuthLoading] = useState(true);
 
-  // Este efecto se ejecuta UNA SOLA VEZ al cargar la app
-  useEffect(() => {
-    const storedUser = localStorage.getItem('cyberbank_user');
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
-    // Después de comprobar, terminamos de cargar
-    setLoading(false); 
-  }, []);
+  // Ya no necesitamos el useEffect que calculaba el balance aquí.
+  // Lo hemos eliminado por completo.
 
-  // La función de login ahora es más simple
-  const login = async (email, password) => {
-    // Simulamos la llamada al backend
+  const login = async (userId) => {
+    setAuthLoading(true);
     return new Promise((resolve) => {
       setTimeout(() => {
-        const fakeUser = {
-          nombre: "Usuario Verificado",
-          email: email || "test@cyberbank.io",
-          photo: `https://api.dicebear.com/8.x/bottts-neutral/svg?seed=verified`,
-          saldoFavor: 150.75,
-          debe: 45.50,
-        };
-        
-        // 1. Guardamos en localStorage
-        localStorage.setItem('cyberbank_user', JSON.stringify(fakeUser));
-        // 2. Actualizamos el estado del usuario
-        setUser(fakeUser);
-        
-        resolve(); // La promesa se resuelve, indicando que el login fue exitoso
-      }, 1000);
+        const selectedUser = USERS[userId];
+        if (selectedUser) {
+          localStorage.setItem('ahoritapago_user', JSON.stringify(selectedUser));
+          // Seteamos el usuario SIN los totales. Los totales se calcularán en el Sidebar.
+          setUser({ id: selectedUser.id, nombre: selectedUser.nombre, email: selectedUser.email, photo: selectedUser.photo });
+        }
+        setAuthLoading(false);
+        resolve();
+      }, 500);
     });
   };
 
   const logout = (navigate) => {
+    localStorage.removeItem('ahoritapago_user');
     setUser(null);
-    localStorage.removeItem('cyberbank_user');
-    navigate('/login'); // Navegamos al login
+    navigate('/login');
   };
 
-  const value = { user, login, logout, isAuthenticated: !!user, loading };
+  const value = { user, login, logout, isAuthLoading, isAuthenticated: !!user };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
