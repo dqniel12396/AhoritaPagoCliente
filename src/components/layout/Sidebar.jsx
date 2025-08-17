@@ -1,72 +1,36 @@
-import React, { useState, useEffect } from 'react';
+// src/components/layout/Sidebar.jsx (ajusta la ruta si la tuya es distinta)
+import React, { useMemo } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/Authcontext';
-import { useData } from '../../contexts/DataContext';
 import { Home, User, Users, List, History, Bell } from 'lucide-react';
 
 const Sidebar = () => {
   const { user, logout } = useAuth();
-  const { transactions, groups, notifications } = useData();
   const navigate = useNavigate();
 
-  const [totals, setTotals] = useState({ debe: 0, meDeben: 0 });
+  // Totales desde la API de perfil (/api/user)
+  const totals = useMemo(() => ({
+    debe: Number(user?.owe ?? 0),     // lo que yo debo
+    meDeben: Number(user?.owes ?? 0), // lo que me deben
+  }), [user]);
 
-  // Efecto para calcular los balances totales del usuario
-  useEffect(() => {
-    // Se ejecuta solo si tenemos la información necesaria
-    if (!user || !transactions || !groups) return;
-
-    let totalDebe = 0;
-    let totalMeDeben = 0;
-
-    transactions.forEach(t => {
-      // Solo consideramos gastos para el balance general
-      if (t.type !== 'expense') return;
-
-      // Gastos grupales
-      if (t.to.startsWith('group_')) {
-        const group = groups.find(g => g.id === t.to);
-        if (group && group.members.includes(user.id)) {
-          const amountPerPerson = t.amount / group.members.length;
-          if (t.from === user.id) {
-            // Yo pagué, los demás me deben mi parte
-            totalMeDeben += amountPerPerson * (group.members.length - 1);
-          } else {
-            // Alguien más pagó, yo debo mi parte
-            totalDebe += amountPerPerson;
-          }
-        }
-      }
-      // Gastos directos
-      else {
-        if (t.to === user.id) totalDebe += t.amount;
-        if (t.from === user.id) totalMeDeben += t.amount;
-      }
-    });
-
-    setTotals({ debe: totalDebe, meDeben: totalMeDeben });
-
-  }, [user, transactions, groups]); // Se recalcula cuando los datos cambian
-
-  // Cálculo de notificaciones no leídas
-  const unreadNotifications = notifications.filter(n => n.status === 'pending').length;
+  // Cuando tengas endpoint real de notificaciones, cámbialo aquí
+  const unreadNotifications = 0;
 
   const handleLogout = () => {
-    logout(navigate);
+    logout();
+    navigate('/login');
   };
 
-  // Si no hay usuario, el sidebar no se muestra
   if (!user) return null;
 
-  // Clases para los enlaces de navegación
   const getLinkClass = ({ isActive }) => {
-    const baseClasses = "flex items-center justify-center md:justify-start px-4 py-3 rounded-lg transition-colors duration-200";
-    const activeClasses = "bg-light-primary dark:bg-dark-primary text-white dark:text-dark-background shadow-md";
-    const inactiveClasses = "hover:bg-light-primary/10 dark:hover:bg-dark-primary/20";
-    return `${baseClasses} ${isActive ? activeClasses : inactiveClasses}`;
+    const base = "flex items-center justify-center md:justify-start px-4 py-3 rounded-lg transition-colors duration-200";
+    const active = "bg-light-primary dark:bg-dark-primary text-white dark:text-dark-background shadow-md";
+    const inactive = "hover:bg-light-primary/10 dark:hover:bg-dark-primary/20";
+    return `${base} ${isActive ? active : inactive}`;
   };
 
-  // Componente interno para no repetir los enlaces
   const NavLinks = () => (
     <>
       <NavLink to="/resumen" className={getLinkClass}>
@@ -103,12 +67,28 @@ const Sidebar = () => {
     </>
   );
 
+  // Avatar simple (si no hay foto)
+  const avatarUrl = user?.photoURL || user?.photo || '';
+  const initials =
+    (user?.name || user?.nombre || user?.email || '?')
+      .split(' ')
+      .map(s => s[0]?.toUpperCase())
+      .slice(0, 2)
+      .join('') || '?';
+
   return (
     <>
-      {/* --- VISTA DESKTOP: Barra Lateral --- */}
+      {/* Desktop */}
       <aside className="hidden md:flex md:w-64 bg-light-surface dark:bg-dark-surface text-light-text-base dark:text-dark-text-base p-4 flex-col shrink-0 border-r border-light-border dark:border-dark-border">
         <div className="text-center mb-6">
-          <img src={user.photo} alt="Perfil" className="w-24 h-24 rounded-full mx-auto mb-4 border-4 border-light-primary/50 dark:border-dark-primary/50" />
+          <div className="w-24 h-24 rounded-full mx-auto mb-4 border-4 border-light-primary/50 dark:border-dark-primary/50 overflow-hidden flex items-center justify-center bg-black/10 dark:bg-white/10">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="Perfil" className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-lg opacity-70">{initials}</span>
+            )}
+          </div>
+
           <div className="bg-red-500/10 text-red-500 dark:bg-red-500/20 dark:text-red-400 p-2 rounded-lg mb-2 text-sm">
             <span className="font-bold">- Debo:</span> ${totals.debe.toFixed(2)}
           </div>
@@ -116,17 +96,22 @@ const Sidebar = () => {
             <span className="font-bold">+ Me deben:</span> ${totals.meDeben.toFixed(2)}
           </div>
         </div>
+
         <nav className="flex flex-col space-y-2 flex-grow">
           <NavLinks />
         </nav>
+
         <div className="mt-6">
-          <button onClick={handleLogout} className="w-full text-center flex items-center justify-center px-4 py-3 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-red-500 hover:text-white transition-colors">
+          <button
+            onClick={handleLogout}
+            className="w-full text-center flex items-center justify-center px-4 py-3 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-red-500 hover:text-white transition-colors"
+          >
             Salir
           </button>
         </div>
       </aside>
 
-      {/* --- VISTA MÓVIL: Barra Inferior --- */}
+      {/* Móvil */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-light-surface dark:bg-dark-surface border-t border-light-border dark:border-dark-border flex justify-around p-1 z-50">
         <NavLinks />
       </nav>

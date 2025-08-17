@@ -1,129 +1,157 @@
-import React from 'react';
-import { useAuth } from '../contexts/Authcontext';
-import { useData } from '../contexts/DataContext';
+// src/components/Resumen.jsx
+import React, { useEffect, useMemo, useState } from "react";
+import { getPaymentSummary } from "../services/payments";
 
 const Resumen = () => {
-    const { user: currentUser, isAuthLoading } = useAuth();
-    const { transactions, groups, users } = useData();
+  const [debts, setDebts] = useState([]);
+  const [credits, setCredits] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState(null);
 
-    if (isAuthLoading || !transactions || !groups || !users) {
-        return <p className="text-center p-4 text-light-text-muted dark:text-dark-text-muted">Cargando resumen...</p>;
-    }
-    if (!currentUser) return null;
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        setLoading(true);
+        setErr(null);
+        const { debts, credits } = await getPaymentSummary();
+        if (!alive) return;
+        setDebts(debts || []);
+        setCredits(credits || []);
+      } catch (e) {
+        if (alive) setErr(e.message || "No fue posible cargar el resumen.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
 
-    const misDeudas = [];
-    const meDeben = [];
+  const totals = useMemo(() => {
+    const debo = debts.reduce((a, x) => a + Number(x.amount || 0), 0);
+    const meDeben = credits.reduce((a, x) => a + Number(x.amount || 0), 0);
+    return { debo, meDeben };
+  }, [debts, credits]);
 
-    // --- LÓGICA DE CÁLCULO COMPLETAMENTE CORREGIDA ---
-    transactions.forEach(t => {
-        // Ignoramos los pagos/abonos para el resumen de deudas, solo contamos gastos
-        if (t.type !== 'expense') return;
+  const fmtDate = (d) => (d ? new Date(d).toLocaleDateString() : "—");
+  const fmtAmount = (n) => `$${Number(n || 0).toLocaleString()}`;
 
-        // --- Caso 1: Gasto Grupal ---
-        if (t.to.startsWith('group_')) {
-            const group = groups.find(g => g.id === t.to);
-            if (!group || !group.members.includes(currentUser.id)) return;
-
-            const amountPerPerson = t.amount / group.members.length;
-
-            if (t.from === currentUser.id) {
-                // Yo pagué, así que los otros miembros del grupo me deben.
-                group.members.forEach(memberId => {
-                    if (memberId !== currentUser.id) {
-                        meDeben.push({
-                            ...t,
-                            id: `${t.id}-${memberId}`,
-                            amount: amountPerPerson,
-                            description: `${t.description} (a ${users[memberId]?.nombre})`
-                        });
-                    }
-                });
-            } else if (group.members.includes(t.from)) {
-                // Otro miembro del grupo pagó, así que yo le debo mi parte.
-                misDeudas.push({
-                    ...t,
-                    amount: amountPerPerson,
-                    description: `${t.description} (de ${users[t.from]?.nombre})`
-                });
-            }
-        }
-        // --- Caso 2: Gasto Directo entre dos personas ---
-        else {
-            if (t.to === currentUser.id && t.from !== currentUser.id) {
-                // Alguien pagó algo directamente por mí. Yo le debo.
-                misDeudas.push(t);
-            } else if (t.from === currentUser.id && t.to !== currentUser.id) {
-                // Yo pagué por alguien directamente. Me debe.
-                meDeben.push(t);
-            }
-        }
-    });
-
-    const getGroupName = (groupId) => groups.find(g => g.id === groupId)?.nombre || 'Directo';
-
+  if (loading) {
     return (
-        <div className="space-y-8">
-            <h1 className="text-3xl font-bold text-light-text-base dark:text-dark-text-base">Resumen de Cuentas</h1>
-
-            {/* Tabla de Deudas (Lo que debo) */}
-            <div className="bg-light-surface dark:bg-dark-surface p-4 rounded-lg shadow-md">
-                <h2 className="text-2xl font-bold mb-4 text-red-500">Mis Deudas</h2>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left min-w-[600px]">
-                        <thead>
-                            <tr className="border-b border-light-border dark:border-dark-border">
-                                <th className="p-2 font-semibold">Descripción</th>
-                                <th className="p-2 font-semibold">Grupo</th>
-                                <th className="p-2 font-semibold">Fecha</th>
-                                <th className="p-2 text-right font-semibold">Monto</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {misDeudas.length > 0 ? misDeudas.map(deuda => (
-                                <tr key={deuda.id}>
-                                    <td className="p-2">{deuda.description}</td>
-                                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">{getGroupName(deuda.groupId)}</td>
-                                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">{deuda.date}</td>
-                                    <td className="p-2 text-right font-semibold text-red-500">${deuda.amount.toFixed(2)}</td>
-                                </tr>
-                            )) : (
-                                <tr><td colSpan="4" className="text-center p-4 text-light-text-muted dark:text-dark-text-muted">No tienes deudas pendientes.</td></tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            {/* Tabla de Saldo a Favor (Lo que me deben) */}
-            <div className="bg-light-surface dark:bg-dark-surface p-4 rounded-lg shadow-md">
-                <h2 className="text-2xl font-bold mb-4 text-green-500">Me Deben</h2>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left min-w-[600px]">
-                        <thead>
-                            <tr className="border-b border-light-border dark:border-dark-border">
-                                <th className="p-2 font-semibold">Descripción</th>
-                                <th className="p-2 font-semibold">Grupo</th>
-                                <th className="p-2 font-semibold">Fecha</th>
-                                <th className="p-2 text-right font-semibold">Monto</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {meDeben.length > 0 ? meDeben.map(saldo => (
-                                <tr key={saldo.id}>
-                                    <td className="p-2">{saldo.description}</td>
-                                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">{getGroupName(saldo.groupId)}</td>
-                                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">{saldo.date}</td>
-                                    <td className="p-2 text-right font-semibold text-green-500">${saldo.amount.toFixed(2)}</td>
-                                </tr>
-                            )) : (
-                                <tr><td colSpan="4" className="text-center p-4 text-light-text-muted dark:text-dark-text-muted">Nadie te debe dinero.</td></tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+      <p className="text-center p-4 text-light-text-muted dark:text-dark-text-muted">
+        Cargando resumen...
+      </p>
     );
+  }
+  if (err) return <div className="p-4 text-red-500 font-medium">Error: {err}</div>;
+
+  return (
+    <div className="space-y-8">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h1 className="text-3xl font-bold text-light-text-base dark:text-dark-text-base">
+          Resumen de Cuentas
+        </h1>
+        <div className="flex gap-3">
+          <span className="px-3 py-1 rounded-lg bg-red-500/15 text-red-500 font-semibold">
+            Debo: {fmtAmount(totals.debo)}
+          </span>
+          <span className="px-3 py-1 rounded-lg bg-green-500/15 text-green-600 font-semibold">
+            Me deben: {fmtAmount(totals.meDeben)}
+          </span>
+        </div>
+      </div>
+
+      {/* Mis Deudas */}
+      <div className="bg-light-surface dark:bg-dark-surface p-4 rounded-lg shadow-md">
+        <h2 className="text-2xl font-bold mb-4 text-red-500">Mis Deudas</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left min-w-[700px]">
+            <thead>
+              <tr className="border-b border-light-border dark:border-dark-border">
+                <th className="p-2 font-semibold">Descripción</th>
+                <th className="p-2 font-semibold">Grupo</th>
+                <th className="p-2 font-semibold">Con</th>
+                <th className="p-2 font-semibold">Fecha</th>
+                <th className="p-2 text-right font-semibold">Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {debts.length > 0 ? (
+                debts.map((d, idx) => (
+                  <tr key={d.id || idx} className="border-b border-light-border/50 dark:border-dark-border/50">
+                    <td className="p-2">{d.description}</td>
+                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">
+                      {d.group || "—"}
+                    </td>
+                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">
+                      {d.with || "—"}
+                    </td>
+                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">
+                      {fmtDate(d.date)}
+                    </td>
+                    <td className="p-2 text-right font-semibold text-red-500">
+                      {fmtAmount(d.amount)}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="5" className="text-center p-4 text-light-text-muted dark:text-dark-text-muted">
+                    No tienes deudas pendientes.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Me Deben */}
+      <div className="bg-light-surface dark:bg-dark-surface p-4 rounded-lg shadow-md">
+        <h2 className="text-2xl font-bold mb-4 text-green-500">Me Deben</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left min-w-[700px]">
+            <thead>
+              <tr className="border-b border-light-border dark:border-dark-border">
+                <th className="p-2 font-semibold">Descripción</th>
+                <th className="p-2 font-semibold">Grupo</th>
+                <th className="p-2 font-semibold">Con</th>
+                <th className="p-2 font-semibold">Fecha</th>
+                <th className="p-2 text-right font-semibold">Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {credits.length > 0 ? (
+                credits.map((c, idx) => (
+                  <tr key={c.id || idx} className="border-b border-light-border/50 dark:border-dark-border/50">
+                    <td className="p-2">{c.description}</td>
+                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">
+                      {c.group || "—"}
+                    </td>
+                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">
+                      {c.with || "—"}
+                    </td>
+                    <td className="p-2 text-light-text-muted dark:text-dark-text-muted">
+                      {fmtDate(c.date)}
+                    </td>
+                    <td className="p-2 text-right font-semibold text-green-600">
+                      {fmtAmount(c.amount)}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="5" className="text-center p-4 text-light-text-muted dark:text-dark-text-muted">
+                    Nadie te debe dinero.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default Resumen;

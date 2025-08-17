@@ -1,232 +1,277 @@
-import React, { useState, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
-import { useAuth } from '../contexts/Authcontext';
-import { useData } from '../contexts/DataContext';
-import Button from './common/Button';
-import AbonarModal from './AbonarModal';
+// src/components/DetalleGrupo.jsx
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import Button from "./common/Button";
+import { getGroup, listGroups } from "../services/groups";
+import { getGroupDebts } from "../services/payments";
+import { getUserById } from "../services/users";           // 👈 NUEVO
+import { useAuth } from "../contexts/Authcontext";
+import { Key, ClipboardCopy, Check, Users, ArrowLeft } from "lucide-react";
+
+const fmt = (n) => Number(n || 0).toLocaleString("es-CO");
 
 const DetalleGrupo = () => {
-    const { groupId } = useParams();
-    const { user: currentUser } = useAuth();
-    const { groups, users, transactions, requestLiquidation, notifications } = useData();
-    const [abonarInfo, setAbonarInfo] = useState(null);
-    const [feedbackMessage, setFeedbackMessage] = useState('');
+  const { groupId } = useParams();
+  const navigate = useNavigate();
+  const { user: currentUser } = useAuth();
 
-    const group = useMemo(() => groups.find(g => g.id === groupId), [groups, groupId]);
+  const [group, setGroup] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState(null);
 
-    const memberBalances = useMemo(() => {
-    if (!group || !currentUser || !transactions) return {};
+  const [copied, setCopied] = useState(false);
 
-    const balances = {};
-    group.members
-        .filter(memberId => memberId !== currentUser.id)
-        .forEach(memberId => {
-            balances[memberId] = { meDebe: 0, yoDebo: 0 };
-        });
+  // historial del grupo
+  const [groupDebts, setGroupDebts] = useState([]);
+  const [histErr, setHistErr] = useState(null);
+  const [histLoading, setHistLoading] = useState(false);
 
-    transactions
-        .filter(t => t.groupId === groupId && !t.settled && !t.isLiquidation)
-        .forEach(t => {
-            if (t.type === 'expense') {
-                // Lógica de gastos de grupo (sin cambios)
-                if (t.to.startsWith('group_')) {
-                    const amountPerPerson = t.amount / group.members.length;
-                    group.members.forEach(memberId => {
-                        if (memberId === currentUser.id) return;
-                        if (t.from === currentUser.id && balances[memberId]) balances[memberId].meDebe += amountPerPerson;
-                        else if (t.from === memberId && balances[memberId]) balances[memberId].yoDebo += amountPerPerson;
-                    });
-                } 
-                // Lógica de gastos directos (sin cambios)
-                else {
-                    if (t.from === currentUser.id && balances[t.to]) balances[t.to].meDebe += t.amount;
-                    else if (t.to === currentUser.id && balances[t.from]) balances[t.from].yoDebo += t.amount;
-                }
-            } 
-            // --- ✅ LÓGICA DE PAGOS MEJORADA ---
-            else if (t.type === 'payment') {
-                // Si OTRO miembro me pagó a MÍ
-                if (t.to === currentUser.id && balances[t.from]) {
-                    const paymentAmount = t.amount;
-                    const debtTheyOwedMe = balances[t.from].meDebe;
-                    
-                    // Si el pago es menor o igual a lo que me debían
-                    if (paymentAmount <= debtTheyOwedMe) {
-                        balances[t.from].meDebe -= paymentAmount;
-                    } else {
-                        // Si me pagaron de más (sobrepago)
-                        const overpayment = paymentAmount - debtTheyOwedMe;
-                        balances[t.from].meDebe = 0; // Su deuda conmigo es cero
-                        balances[t.from].yoDebo += overpayment; // Ahora yo les debo el excedente
-                    }
-                } 
-                // Si YO le pagué a OTRO miembro
-                else if (t.from === currentUser.id && balances[t.to]) {
-                    const paymentAmount = t.amount;
-                    const debtIOwedThem = balances[t.to].yoDebo;
+  // 👇 nombres resueltos de los miembros (a partir de IDs)
+  const [membersResolved, setMembersResolved] = useState([]);
+  const [membersLoading, setMembersLoading] = useState(false);
 
-                    if (paymentAmount <= debtIOwedThem) {
-                        balances[t.to].yoDebo -= paymentAmount;
-                    } else {
-                        const overpayment = paymentAmount - debtIOwedThem;
-                        balances[t.to].yoDebo = 0;
-                        balances[t.to].meDebe += overpayment;
-                    }
-                }
-            }
-        });
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        setLoading(true);
+        setErr(null);
 
-    // Calcula el balance final (sin cambios)
-    Object.keys(balances).forEach(memberId => {
-        const b = balances[memberId];
-        b.balanceFinal = b.meDebe - b.yoDebo;
-    });
+        let g;
+        try {
+          g = await getGroup(groupId);
+        } catch {
+          const all = await listGroups();
+          g = (all || []).find((x) => (x._id || x.id || x.groupId) === groupId);
+        }
+        if (!alive) return;
+        if (!g) throw new Error("No se encontró el grupo.");
+        setGroup(g);
+      } catch (e) {
+        if (alive) setErr(e.message || "Error cargando el grupo.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [groupId]);
 
-    return balances;
+  // 🔹 Traer historial (por code o id) – igual que ya tenías
+  useEffect(() => {
+    if (!group) return;
+    let alive = true;
+    (async () => {
+      try {
+        setHistLoading(true);
+        setHistErr(null);
 
-}, [group, currentUser, transactions]);
+        const code = group.code || group.inviteCode || null;
+        const id = group._id || group.id || group.groupId;
 
-    const handleLiquidarClick = (member, group, total) => {
-        requestLiquidation({ fromUser: currentUser, toUser: member, group: group, debtAmount: total });
-        setFeedbackMessage(`¡Solicitud de liquidación enviada a ${member.nombre}!`);
-        setTimeout(() => setFeedbackMessage(''), 5000);
-    };
+        const debts = await getGroupDebts({ groupCode: code, groupId: id });
+        if (!alive) return;
+        setGroupDebts(debts);
+      } catch (e) {
+        if (alive) setHistErr(e.message || "No fue posible cargar el historial.");
+      } finally {
+        if (alive) setHistLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [group]);
 
-    const filteredHistory = transactions.filter(t => t.groupId === groupId).sort((a, b) => new Date(b.date) - new Date(a.date));
+  // 🔹 HIDRATAR MIEMBROS: si vienen como IDs, consulta /api/user/id por cada uno
+  useEffect(() => {
+    if (!group) return;
 
-    if (!group) return <div className="p-8 text-center">Grupo no encontrado.</div>;
+    // Si el backend ya entrega objetos con name/nickname, úsalo tal cual
+    const raw = group.members || [];
+    const membersAreObjects = typeof raw[0] === "object" && raw[0] !== null && (raw[0].name || raw[0].nickname);
 
-    return (
-        <>
-            <div className="space-y-10 p-4 md:p-6">
-                {/* --- SECCIÓN DE BALANCES --- */}
-                <div>
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-                        <h1 className="text-3xl font-bold text-light-text-base dark:text-dark-text-base">{group.nombre}</h1>
-                        <div className="flex space-x-2">
-                            <Button className="!py-2 !px-4 text-sm">Invitar Persona</Button>
-                            <Button className="!py-2 !px-4 text-sm !bg-red-500/80 hover:!bg-red-500">Salir del Grupo</Button>
-                        </div>
-                    </div>
+    if (membersAreObjects) {
+      setMembersResolved(
+        raw.map((m) => ({
+          uid: m.uid || m._id || m.id,
+          name: m.name || m.nickname || "Usuario",
+        }))
+      );
+      return;
+    }
 
-                    {feedbackMessage && (
-                        <div className="bg-blue-500/20 text-blue-700 dark:text-blue-300 p-3 rounded-md text-center text-sm mb-4 transition-opacity duration-300">
-                            {feedbackMessage}
-                        </div>
-                    )}
+    // Si son IDs, los resolvemos
+    let alive = true;
+    (async () => {
+      try {
+        setMembersLoading(true);
+        // dedup por si vienen repetidos
+        const ids = [...new Set(raw.filter(Boolean))];
 
-                    <div className="bg-light-surface dark:bg-dark-surface p-4 rounded-lg shadow-md overflow-x-auto">
-                        <table className="w-full text-left min-w-[600px]">
-                            <thead className="border-b border-light-border dark:border-dark-border">
-                                <tr>
-                                    <th className="p-3 font-semibold">Miembro</th>
-                                    <th className="p-3 text-right font-semibold">Me Debe (Total)</th>
-                                    <th className="p-3 text-right font-semibold">Yo Debo (Total)</th>
-                                    <th className="p-3 text-right font-semibold">Balance Final</th>
-                                    <th className="p-3 text-center font-semibold">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {Object.keys(memberBalances).length > 0 ? Object.entries(memberBalances).map(([memberId, balanceData]) => {
-                                    const member = users[memberId];
-                                    if (!member) return null;
-                                    
-                                    const { meDebe, yoDebo, balanceFinal } = balanceData;
-                                    const balanceColor = balanceFinal > 0 ? 'text-green-500' : balanceFinal < 0 ? 'text-red-500' : 'text-light-text-muted dark:text-dark-text-muted';
+        const results = await Promise.all(
+          ids.map(async (id) => {
+            const u = await getUserById(id);
+            return {
+              uid: id,
+              name: u.name || u.nickname || "Usuario",
+            };
+          })
+        );
 
-                                    const hasPendingLiquidation = notifications.some(
-                                        n => n.type === 'liquidation_request' &&
-                                             n.status === 'pending' &&
-                                             n.fromId === currentUser.id &&
-                                             n.userId === memberId &&
-                                             n.data.groupId === groupId
-                                    );
+        if (!alive) return;
+        setMembersResolved(results);
+      } catch {
+        if (alive) setMembersResolved([]);
+      } finally {
+        if (alive) setMembersLoading(false);
+      }
+    })();
 
-                                    return (
-                                        <tr key={memberId} className="border-b border-light-border dark:border-dark-border last:border-b-0">
-                                            <td className="p-3 font-medium text-light-text-base dark:text-dark-text-base">{member.nombre}</td>
-                                            <td className="p-3 text-right text-green-500">${meDebe.toFixed(2)}</td>
-                                            <td className="p-3 text-right text-red-500">${yoDebo.toFixed(2)}</td>
-                                            <td className={`p-3 text-right font-bold ${balanceColor}`}>
-                                                {balanceFinal > 0 ? '+' : ''}${balanceFinal.toFixed(2)}
-                                            </td>
-                                            <td className="p-3 flex justify-center space-x-3">
-                                                <button
-                                                    onClick={() => handleLiquidarClick(member, group, balanceFinal)}
-                                                    disabled={balanceFinal >= 0 || hasPendingLiquidation}
-                                                    className="text-xs font-bold text-light-primary dark:text-dark-primary hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
-                                                >
-                                                    {hasPendingLiquidation ? 'PENDIENTE' : 'LIQUIDAR'}
-                                                </button>
-                                                <button
-                                                    onClick={() => setAbonarInfo({
-                                                        creditorId: member.id,
-                                                        debtAmount: balanceFinal,
-                                                        groupId: group.id
-                                                    })}
-                                                    disabled={balanceFinal >= 0}
-                                                    className="text-xs font-bold text-light-accent dark:text-dark-accent hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
-                                                >
-                                                    ABONAR
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    );
-                                }) : (
-                                    <tr>
-                                        <td colSpan="5" className="text-center p-4 text-light-text-muted dark:text-dark-text-muted">No hay otros miembros en este grupo.</td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+    return () => { alive = false; };
+  }, [group]);
 
-                {/* --- SECCIÓN DE HISTORIAL --- */}
-                <div>
-                    <h2 className="text-2xl font-bold mb-4 text-light-text-base dark:text-dark-text-base">Historial del Grupo</h2>
-                    <div className="bg-light-surface dark:bg-dark-surface p-4 rounded-lg shadow-md overflow-x-auto">
-                        <table className="w-full text-left min-w-[600px]">
-                            <thead className="border-b border-light-border dark:border-dark-border">
-                                <tr>
-                                    <th className="p-3 font-semibold">Descripción</th>
-                                    <th className="p-3 font-semibold">Fecha</th>
-                                    <th className="p-3 font-semibold">Transacción</th>
-                                    <th className="p-3 text-right font-semibold">Monto</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredHistory.length > 0 ? filteredHistory.map(t => {
-                                    const payerName = <span className="font-medium text-light-text-base dark:text-dark-text-base">{users[t.from]?.nombre}</span>;
-                                    return (
-                                        <tr key={t.id} className="border-b border-light-border dark:border-dark-border last:border-b-0 text-sm">
-                                            <td className="p-3 text-light-text-base dark:text-dark-text-base">{t.description}</td>
-                                            <td className="p-3 text-light-text-muted dark:text-dark-text-muted">{t.date}</td>
-                                            <td className="p-3 text-light-text-muted dark:text-dark-text-muted">
-                                                {(() => {
-                                                    const receiverName = <span className="font-medium text-light-text-base dark:text-dark-text-base">{users[t.to]?.nombre}</span>;
-                                                    if (t.isLiquidation) return <>{payerName} liquidó la deuda con {receiverName}</>;
-                                                    if (t.to.startsWith('group_')) return <>{payerName} pagó por el grupo</>;
-                                                    if (t.type === 'expense') return <>{payerName} pagó por {receiverName}</>;
-                                                    if (t.type === 'payment') return <>{payerName} abonó a {receiverName}</>;
-                                                })()}
-                                            </td>
-                                            <td className={`p-3 text-right font-bold ${t.type === 'payment' ? 'text-blue-500' : 'text-light-text-base dark:text-dark-text-base'}`}>
-                                                ${t.amount.toFixed(2)}
-                                            </td>
-                                        </tr>
-                                    );
-                                }) : (
-                                    <tr><td colSpan="4" className="text-center p-4 text-light-text-muted dark:text-dark-text-muted">No hay transacciones en este grupo.</td></tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+  const myId = currentUser?.uid || currentUser?.id;
+
+  const isAdmin = useMemo(() => {
+    if (!group || !myId) return false;
+    const adminId = String(group.admin || group.owner || group.createdBy || "");
+    return adminId && String(myId) === adminId;
+  }, [group, myId]);
+
+  const code = group?.code || group?.inviteCode || null;
+
+  const copyCode = async () => {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
+  };
+
+  if (loading) return <div className="p-8 text-center">Cargando...</div>;
+  if (err || !group) return <div className="p-8 text-center">Grupo no encontrado.</div>;
+
+  const name = group.name || group.nombre || "Grupo";
+  const membersCount = (group.members || []).length || group.membersCount || 0;
+
+  return (
+    <div className="space-y-8 p-6">
+      {/* Encabezado */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => navigate("/grupos")}
+            className="p-2 rounded-full hover:bg-light-surface/50 dark:hover:bg-dark-surface/50"
+            aria-label="Volver a grupos"
+          >
+            <ArrowLeft className="text-light-text-base dark:text-dark-text-base" />
+          </button>
+
+          <h1 className="text-3xl font-bold text-light-text-base dark:text-dark-text-base">
+            {name}
+          </h1>
+
+          {isAdmin && code && (
+            <div className="flex items-center gap-2 px-3 py-1 rounded-full border border-light-border dark:border-dark-border bg-light-surface/60 dark:bg-dark-surface/60 text-xs">
+              <Key size={14} />
+              <span className="font-mono tracking-wider">{code}</span>
+              <button
+                type="button"
+                onClick={copyCode}
+                title="Copiar código"
+                className="p-1 rounded hover:bg-light-background/60 dark:hover:bg-dark-background/60 transition-colors"
+              >
+                {copied ? <Check size={14} /> : <ClipboardCopy size={14} />}
+              </button>
             </div>
-            {abonarInfo && <AbonarModal debtInfo={abonarInfo} onClose={() => setAbonarInfo(null)} />}
-        </>
-    );
+          )}
+        </div>
+
+        <div className="flex gap-2">
+          <Button className="!py-2 !px-4 text-sm">Invitar Persona</Button>
+          <Button className="!py-2 !px-4 text-sm !bg-red-500/80 hover:!bg-red-500">
+            Salir del Grupo
+          </Button>
+        </div>
+      </div>
+
+      {/* Integrantes */}
+      <div className="bg-light-surface dark:bg-dark-surface p-6 rounded-lg shadow-md border border-light-border dark:border-dark-border">
+        <div className="flex items-center gap-2 text-light-text-muted dark:text-dark-text-muted mb-2">
+          <Users size={18} />
+          <span className="font-medium">Integrantes:</span>
+          <span>{membersCount}</span>
+          {membersLoading && <span className="text-xs ml-2">cargando nombres…</span>}
+        </div>
+
+        <ul className="list-disc pl-6 text-light-text-base dark:text-dark-text-base">
+          {membersResolved.length
+            ? membersResolved.map((m) => <li key={m.uid}>{m.name}</li>)
+            : (group.members || []).map((id) => (
+                <li key={id}>Miembro {String(id).slice(0, 6)}…</li>
+              ))}
+        </ul>
+      </div>
+
+      {/* Historial del Grupo (igual que ya tenías) */}
+      <div className="bg-light-surface dark:bg-dark-surface p-6 rounded-lg shadow-md border border-light-border dark:border-dark-border">
+        <h2 className="text-2xl font-bold mb-4 text-light-text-base dark:text-dark-text-base">
+          Historial del Grupo
+        </h2>
+
+        {histLoading && <div>Cargando historial…</div>}
+        {histErr && <div className="text-red-500">{histErr}</div>}
+
+        {!histLoading && !histErr && (
+          groupDebts.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left min-w-[700px]">
+                <thead>
+                  <tr className="border-b border-light-border dark:border-dark-border">
+                    <th className="p-2 font-semibold">Descripción</th>
+                    <th className="p-2 font-semibold">Acreedor</th>
+                    <th className="p-2 font-semibold">Deudor(es)</th>
+                    <th className="p-2 font-semibold">Fecha</th>
+                    <th className="p-2 text-right font-semibold">Monto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groupDebts.map((d) => {
+                    const cred = d.creditor || {};
+                    const debtors = Array.isArray(d.debtor) ? d.debtor : [];
+                    const debtorNames = debtors.map(u => u.name || u.nickname || "Usuario").join(", ");
+                    const fecha = (d.debtDate || d.date || d.createdAt || "").slice(0, 10);
+                    const monto = Number(d.value ?? d.amount ?? 0);
+                    return (
+                      <tr key={d._id || d.id} className="border-b border-light-border dark:border-dark-border last:border-b-0">
+                        <td className="p-2">{d.description || "—"}</td>
+                        <td className="p-2">{cred.name || cred.nickname || "Usuario"}</td>
+                        <td className="p-2">{debtorNames || "—"}</td>
+                        <td className="p-2 text-light-text-muted dark:text-dark-text-muted">{fecha || "—"}</td>
+                        <td className="p-2 text-right font-semibold">{fmt(monto)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="text-light-text-muted dark:text-dark-text-muted">
+              No hay movimientos en este grupo.
+            </div>
+          )
+        )}
+      </div>
+    </div>
+  );
 };
 
 export default DetalleGrupo;
